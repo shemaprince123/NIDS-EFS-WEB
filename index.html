@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIDS-EFS Selection Tool</title>
+<meta name="description" content="NIDS-EFS v4: choose a machine learning intrusion detection model using measured detection, efficiency and cost.">
+<style>
+  :root {
+    --bg: #f5f7f7; --panel: #ffffff; --ink: #1b2430; --muted: #5b6b6a; --line: #dbe3e2;
+    --brand: #0f3d3e; --brand-2: #0f766e; --accent: #e0a100; --accent-ink: #1b2430;
+    --ok: #0f766e; --bad: #b42318; --bad-bg: #fdecea; --ok-bg: #e6f4f1; --chip: #eef4f3;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1517; --panel: #152022; --ink: #e6eeee; --muted: #9db0ae; --line: #26363a;
+      --brand: #9fd8d0; --brand-2: #5fc4b6; --accent: #f0b429; --accent-ink: #0e1517;
+      --ok: #5fc4b6; --bad: #ff8a80; --bad-bg: #3a1f1d; --ok-bg: #16302d; --chip: #1c2b2e;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  header { background: #0f3d3e; color: #fff; padding: 20px 0; }
+  header .wrap { max-width: 1180px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  header p { margin: 4px 0 0; color: #cde3e1; font-size: 14px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 16px; }
+  .grid { display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .grid > * { min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+          padding: 16px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; color: var(--brand); }
+  h3 { font-size: 15px; margin: 0; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+                  background: var(--panel); color: var(--ink); font: inherit; }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .seg button { padding: 8px 4px; border: 1px solid var(--line); background: var(--panel);
+                color: var(--ink); border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; }
+  .seg button[aria-pressed="true"] { background: var(--brand-2); border-color: var(--brand-2); color: #fff; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .recs { display: grid; gap: 12px; }
+  .rec { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .rec.top { border-color: var(--brand-2); box-shadow: inset 4px 0 0 var(--brand-2); }
+  .rec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .rank { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+          background: var(--brand-2); color: #fff; font-weight: 700; font-size: 13px; margin-right: 8px; }
+  .score { font-weight: 700; color: var(--brand); }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+  .kv div { background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+  .kv b { display: block; font-size: 16px; }
+  .kv span { font-size: 12px; color: var(--muted); }
+  ul.plain { margin: 0; padding-left: 18px; }
+  ul.plain li { margin: 4px 0; }
+  .elim li b { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+  .pass { background: var(--ok-bg); color: var(--ok); }
+  .fail { background: var(--bad-bg); color: var(--bad); }
+  code.cmd { display: block; background: var(--chip); padding: 10px; border-radius: 8px;
+             font: 13px/1.4 Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-word; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--brand-2); background: var(--panel);
+         color: var(--brand-2); cursor: pointer; font: inherit; font-size: 13px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .weights { display: grid; gap: 6px; }
+  .wbar { display: grid; grid-template-columns: 170px 1fr 48px; gap: 8px; align-items: center; font-size: 13px; }
+  .wbar .track { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; }
+  .wbar .fill { height: 100%; background: var(--brand-2); }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 12px 16px 28px; }
+  .empty { padding: 14px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap" style="padding:0 16px">
+    <h1>NIDS-EFS Selection Tool</h1>
+    <p>Choose a machine learning intrusion detection model using measured detection, efficiency and cost. Version 4.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <!-- Inputs -->
+    <section class="card" aria-labelledby="in-h">
+      <h2 id="in-h">Your environment</h2>
+      <label>Scenario preset</label>
+      <div class="seg" id="scenarios" role="group" aria-label="Scenario preset">
+        <button data-s="A" aria-pressed="false">A Fintech</button>
+        <button data-s="B" aria-pressed="false">B Bank</button>
+        <button data-s="C" aria-pressed="false">C Enterprise</button>
+        <button data-s="" aria-pressed="true">Custom</button>
+      </div>
+
+      <label for="budget">Annual security budget (USD)</label>
+      <input id="budget" type="number" min="0" step="500" value="10000">
+
+      <label for="costShare">Largest share of budget one model may cost</label>
+      <select id="costShare">
+        <option value="0.2">20%</option><option value="0.3" selected>30%</option>
+        <option value="0.5">50%</option><option value="1">100%</option>
+      </select>
+
+      <label for="hardware">Hardware</label>
+      <select id="hardware">
+        <option value="cpu-only">CPU only</option>
+        <option value="gpu">GPU available</option>
+      </select>
+
+      <label for="dataset">Traffic profile (closest dataset)</label>
+      <select id="dataset"></select>
+      <div class="hint">ALL = average of the four benchmark datasets.</div>
+
+      <label for="metric">Detection measure</label>
+      <select id="metric">
+        <option value="weighted">Weighted F1</option>
+        <option value="macro">Macro F1 (treats benign and attack equally)</option>
+      </select>
+
+      <label for="minF1">Minimum F1 (0 to 1)</label>
+      <input id="minF1" type="number" min="0" max="1" step="0.01" value="0.80">
+
+      <label for="maxLat">Maximum latency per flow, 95th percentile (ms)</label>
+      <input id="maxLat" type="number" min="0" step="10" value="500">
+      <div class="hint">0 = no limit. Measured one flow at a time on a CPU-only laptop.</div>
+
+      <label for="weights">Criterion weights</label>
+      <select id="weights"></select>
+    </section>
+
+    <!-- Results -->
+    <div>
+      <section class="card" aria-labelledby="rec-h">
+        <h2 id="rec-h">Recommended models</h2>
+        <div id="recs" class="recs"></div>
+      </section>
+
+      <section class="card" aria-labelledby="el-h">
+        <h2 id="el-h">Removed by your constraints</h2>
+        <ul id="elim" class="plain elim"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="tab-h">
+        <h2 id="tab-h">All eight models for this profile</h2>
+        <div class="scroll"><table id="all"></table></div>
+        <p class="hint">Cost is an estimate shown beside the score; it is not part of the AHP score.</p>
+      </section>
+
+      <section class="card" aria-labelledby="w-h">
+        <h2 id="w-h">How models are scored</h2>
+        <div id="wbars" class="weights"></div>
+        <ul id="notes" class="plain" style="margin-top:12px"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="cli-h">
+        <h2 id="cli-h">Same question in the command-line tool</h2>
+        <code class="cmd" id="cmd"></code>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="copy">Copy command</button>
+          <button class="btn primary" id="parityBtn">Check web and CLI agree</button>
+          <span id="parityOut" class="hint"></span>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer id="foot"></footer>
+
+<script src="data/web_data.js"></script>
+<script>
+(() => {
+  const D = window.NIDS_DATA;
+  const $ = id => document.getElementById(id);
+  if (!D) {
+    document.querySelector("main").innerHTML =
+      '<div class="card empty">Data file data/web_data.js not found. Run build_web_data.py first.</div>';
+    return;
+  }
+  const NAMES = { XGBoost: "XGBoost", DecisionTree: "Decision Tree", RandomForest: "Random Forest",
+    Ensemble_RF_XGB: "Ensemble RF + XGB", SVM: "SVM (linear)", NaiveBayes: "Naive Bayes",
+    CNN: "CNN", LSTM: "LSTM" };
+  const nm = m => NAMES[m] || m;
+  const fmt = (x, d = 2) => Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pct = x => fmt(x * 100, 2) + "%";
+  const usd = x => "$" + Number(x).toLocaleString(undefined, { maximumFractionDigits: 0 });
+
+  // options
+  const profiles = Object.keys(D.benchmark);
+  $("dataset").innerHTML = profiles.map(p => `<option value="${p}">${p}</option>`).join("");
+  $("weights").innerHTML = Object.entries(D.weights.sets)
+    .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+
+  // ---- decision logic: identical to nids_efs_core.recommend ----
+  function recommend(req) {
+    const bench = D.benchmark[req.dataset], sc = D.scores[req.dataset][req.weights];
+    const det = req.metric === "weighted" ? "f1_weighted" : "f1_macro";
+    const cap = req.costShare * req.budget;
+    const rows = Object.keys(bench).map(m => ({ model: m, ...bench[m], AHP_Score: sc[m] }));
+    const kept = [], eliminated = [];
+    for (const r of rows) {
+      const why = [];
+      if (r[det] < req.minF1) why.push(`${req.metric} F1 ${fmt(r[det], 3)} below ${fmt(req.minF1, 2)}`);
+      if (req.maxLat > 0 && r.per_flow_p95_ms > req.maxLat)
+        why.push(`per-flow p95 latency ${fmt(r.per_flow_p95_ms, 1)} ms above ${fmt(req.maxLat, 0)} ms`);
+      if (r.annual_cost_usd > cap)
+        why.push(`estimated cost ${usd(r.annual_cost_usd)}/yr above ${Math.round(req.costShare * 100)}% of budget (${usd(cap)})`);
+      r.reasons = why;
+      (why.length ? eliminated : kept).push(r);
+    }
+    kept.sort((a, b) => b.AHP_Score - a.AHP_Score);
+    const warnings = [];
+    if (req.hardware === "gpu") warnings.push("All measurements were taken on a CPU-only laptop. On a GPU, CNN and LSTM latency and training time would be lower, so their figures here are upper bounds.");
+    if (req.dataset === "ALL") warnings.push("Profile ALL averages four datasets; choose the dataset closest to your traffic for a sharper recommendation.");
+    warnings.push("Latency was measured on the test laptop; verify on your own hardware and traffic before deployment.");
+    return { rows, ranked: kept.slice(0, req.topN || 3), eliminated, warnings };
+  }
+
+  // ---- state and rendering ----
+  let scenario = "";
+  const read = () => ({
+    budget: +$("budget").value || 0, costShare: +$("costShare").value,
+    hardware: $("hardware").value, dataset: $("dataset").value, metric: $("metric").value,
+    minF1: +$("minF1").value || 0, maxLat: +$("maxLat").value || 0,
+    weights: $("weights").value, topN: 3 });
+
+  function setScenario(s) {
+    scenario = s;
+    document.querySelectorAll("#scenarios button")
+      .forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+    if (s) {
+      const p = D.scenarios[s];
+      $("budget").value = p.budget; $("hardware").value = p.hardware;
+      $("minF1").value = p.min_f1; $("maxLat").value = p.max_latency_ms;
+    }
+    render();
+  }
+
+  function render() {
+    const req = read(), res = recommend(req);
+    const det = req.metric === "weighted" ? "f1_weighted" : "f1_macro";
+
+    $("recs").innerHTML = res.ranked.length ? res.ranked.map((r, i) => `
+      <article class="rec ${i === 0 ? "top" : ""}">
+        <div class="rec-head">
+          <h3><span class="rank">${i + 1}</span>${nm(r.model)}</h3>
+          <span>AHP score <span class="score">${fmt(r.AHP_Score, 4)}</span></span>
+        </div>
+        <div class="kv">
+          <div><b>${pct(r.f1_weighted)}</b><span>Weighted F1</span></div>
+          <div><b>${pct(r.f1_macro)}</b><span>Macro F1</span></div>
+          <div><b>${pct(r.fpr)}</b><span>False-positive rate</span></div>
+          <div><b>${fmt(r.per_flow_p95_ms, 2)} ms</b><span>Per-flow latency (p95)</span></div>
+          <div><b>${fmt(r.model_size_mb, 3)} MB</b><span>Model size</span></div>
+          <div><b>${usd(r.annual_cost_usd)}</b><span>Estimated annual cost</span></div>
+        </div>
+      </article>`).join("")
+      : '<div class="empty">No model meets all constraints. Relax a constraint and try again.</div>';
+
+    $("elim").innerHTML = res.eliminated.length
+      ? res.eliminated.map(r => `<li><b>${nm(r.model)}</b>: ${r.reasons.join("; ")}</li>`).join("")
+      : "<li>None. Every model meets your constraints.</li>";
+
+    const sorted = [...res.rows].sort((a, b) => b.AHP_Score - a.AHP_Score);
+    $("all").innerHTML = `<thead><tr><th>Model</th><th>AHP score</th><th>${req.metric === "weighted" ? "Weighted" : "Macro"} F1</th>
+      <th>FPR</th><th>Per-flow p95</th><th>Batch 10k</th><th>Training</th><th>Model size</th><th>Est. cost/yr</th><th>Status</th></tr></thead><tbody>` +
+      sorted.map(r => `<tr><td>${nm(r.model)}</td><td>${fmt(r.AHP_Score, 4)}</td><td>${pct(r[det])}</td>
+        <td>${pct(r.fpr)}</td><td>${fmt(r.per_flow_p95_ms, 2)} ms</td><td>${fmt(r.batch_latency_ms, 1)} ms</td>
+        <td>${fmt(r.training_time_s, 1)} s</td><td>${fmt(r.model_size_mb, 3)} MB</td><td>${usd(r.annual_cost_usd)}</td>
+        <td><span class="pill ${r.reasons.length ? "fail" : "pass"}">${r.reasons.length ? "Removed" : "Meets"}</span></td></tr>`).join("") +
+      "</tbody>";
+
+    const w = D.weights.sets[req.weights].weights;
+    $("wbars").innerHTML = D.weights.criteria.map((c, i) => `
+      <div class="wbar" title="${c.metric} (${c.better} is better)"><span>${c.code} ${c.name}</span>
+        <span class="track"><span class="fill" style="display:block;width:${(w[i] * 100).toFixed(1)}%"></span></span>
+        <span>${(w[i] * 100).toFixed(1)}%</span></div>`).join("");
+    $("notes").innerHTML = [...res.warnings,
+      "Scores use the revised mapping (each measure counted once): " +
+        D.weights.criteria.map(c => `${c.code} = ${c.metric}`).join("; ") + ".",
+      "The cost estimate is reported separately and is not part of the AHP score."]
+      .map(t => `<li>${t}</li>`).join("");
+
+    const parts = ["python nids_efs_cli.py"];
+    if (scenario) parts.push(`--scenario ${scenario}`);
+    parts.push(`--budget ${req.budget}`, `--hardware ${req.hardware}`, `--min-f1 ${req.minF1}`,
+      `--max-latency ${req.maxLat}`, `--dataset ${req.dataset}`, `--metric ${req.metric}`,
+      `--cost-share ${req.costShare}`, `--weights ${req.weights}`);
+    $("cmd").textContent = parts.join(" ");
+  }
+
+  // ---- parity check against the CLI answers stored in web_data.js ----
+  $("parityBtn").addEventListener("click", () => {
+    let pass = 0;
+    const fails = [];
+    for (const c of D.parity) {
+      const got = recommend({ budget: c.budget, costShare: 0.3, hardware: "cpu-only", dataset: c.dataset,
+        metric: c.metric, minF1: c.min_f1, maxLat: c.max_latency_ms, weights: "full_panel", topN: 3 })
+        .ranked.map(r => r.model);
+      if (JSON.stringify(got) === JSON.stringify(c.ranked)) pass++; else fails.push(c);
+    }
+    $("parityOut").textContent = `${pass} of ${D.parity.length} cases give the same ranked list as the CLI` +
+      (fails.length ? `; ${fails.length} differ (see console).` : ".");
+    if (fails.length) console.table(fails);
+  });
+
+  $("copy").addEventListener("click", () => {
+    try { navigator.clipboard.writeText($("cmd").textContent); $("copy").textContent = "Copied"; }
+    catch (e) { /* clipboard not available */ }
+    setTimeout(() => ($("copy").textContent = "Copy command"), 1500);
+  });
+
+  document.querySelectorAll("#scenarios button").forEach(b => b.addEventListener("click", () => setScenario(b.dataset.s)));
+  ["budget", "costShare", "hardware", "dataset", "metric", "minF1", "maxLat", "weights"].forEach(id => {
+    $(id).addEventListener("input", () => {
+      if (["budget", "hardware", "minF1", "maxLat"].includes(id) && scenario) {
+        scenario = "";
+        document.querySelectorAll("#scenarios button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === "")));
+      }
+      render();
+    });
+  });
+
+  $("foot").textContent = `NIDS-EFS ${D.meta.version} · data generated ${D.meta.generated} from ${D.meta.source} · ${D.meta.hardware}`;
+  setScenario("A");
+})();
+</script>
+</body>
+</html>

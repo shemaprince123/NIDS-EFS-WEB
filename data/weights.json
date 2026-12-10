@@ -1,0 +1,66 @@
+{
+ "criteria": [
+  {
+   "code": "C1",
+   "name": "Detection Performance",
+   "metric": "macro F1",
+   "better": "higher"
+  },
+  {
+   "code": "C2",
+   "name": "Computational Efficiency",
+   "metric": "latency for a fixed 10,000-record batch",
+   "better": "lower"
+  },
+  {
+   "code": "C3",
+   "name": "Deployment Feasibility",
+   "metric": "saved model size",
+   "better": "lower"
+  },
+  {
+   "code": "C4",
+   "name": "Resource Consumption",
+   "metric": "peak process memory during training",
+   "better": "lower"
+  },
+  {
+   "code": "C5",
+   "name": "Total Cost of Ownership",
+   "metric": "training time (retraining compute)",
+   "better": "lower"
+  }
+ ],
+ "sets": {
+  "full_panel": {
+   "label": "Full expert panel (n = 16, CR = 0.013)",
+   "weights": [
+    0.374,
+    0.154,
+    0.173,
+    0.104,
+    0.195
+   ]
+  },
+  "consistent_subgroup": {
+   "label": "Consistent experts only (n = 7, CR = 0.018)",
+   "weights": [
+    0.524,
+    0.203,
+    0.107,
+    0.077,
+    0.089
+   ]
+  },
+  "provisional": {
+   "label": "Provisional literature weights (Chapter 3)",
+   "weights": [
+    0.3,
+    0.25,
+    0.2,
+    0.15,
+    0.1
+   ]
+  }
+ }
+}
